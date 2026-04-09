@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- service.yml
+- statefulset.yml
+- ingress.yml
+- secret.yml
+- configmap.yml
+labels:
+- includeSelectors: true
+  pairs:
+    app: cci-device-simulator-service

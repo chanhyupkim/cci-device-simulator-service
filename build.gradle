@@ -1,0 +1,136 @@
+plugins {
+    id 'base'
+    id 'java'
+    id 'org.springframework.boot' version '4.0.5'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.google.cloud.tools.jib' version '3.5.3'
+}
+base {
+    archivesName = 'cci-device-simulator-service'
+}
+group = 'com.qcells'
+version = '0.0.1-SNAPSHOT'
+
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    all {
+        exclude group: 'org.springframework.boot', module: 'spring-boot-starter-logging'
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Spring Boot
+    implementation 'org.springframework.boot:spring-boot-starter'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-log4j2'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // API documentation (Swagger / OpenAPI)
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'
+
+    // Azure IoT DPS
+    implementation 'com.microsoft.azure.sdk.iot:iot-device-client:2.5.0'
+    implementation 'com.microsoft.azure.sdk.iot.provisioning:provisioning-device-client:2.0.2'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    testCompileOnly 'org.projectlombok:lombok'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    //logger
+    implementation 'org.apache.logging.log4j:log4j-layout-template-json:2.25.3'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Define TAG
+def branchName = System.getenv("BRANCH_NAME") ?: 'git rev-parse --abbrev-ref HEAD'.execute().text.trim()
+// Remove '/' and spaces from branch name
+branchName = branchName.replaceAll("[/ ]", "")
+def commitHash = 'git rev-parse --short HEAD'.execute().text.trim() // Gets the short commit hash
+def TAG = "${version}_${branchName}_${commitHash}"
+// Set the tag as a project property so Jenkinsfile can access it
+project.ext.jibTag = TAG
+
+task printTag {
+    doLast {
+        println project.ext.jibTag  // Output the tag for Jenkins
+    }
+}
+
+jib {
+    from {
+        image = '538039645537.dkr.ecr.us-west-2.amazonaws.com/openjdk:17-alpine'
+        if (System.getProperty("user.name") == "jenkins") {
+            auth {
+                username = 'AWS'  // AWS ECR uses 'AWS' as the username
+                password = "aws ecr get-login-password --region us-west-2".execute().text.trim()
+            }
+        } else {
+            credHelper = 'ecr-login'  // Use docker-credential-ecr-login for all other users
+        }
+    }
+    to {
+        def p = project.providers
+        def imgProv = p.gradleProperty('jib.to.image').orElse(p.systemProperty('jib.to.image'))
+        if (imgProv.isPresent()) {
+            image = imgProv.get()
+        } else {
+            image = "hqdevaksregistry.azurecr.io/${base.archivesName.get()}"
+        }
+
+        tags = ["${TAG}"]
+
+        auth {
+            // Prefer Jenkins-supplied props; else fall back to local Azure creds
+            def userProv = p.gradleProperty('jib.to.auth.username').orElse(p.systemProperty('jib.to.auth.username'))
+            def passProv = p.gradleProperty('jib.to.auth.password').orElse(p.systemProperty('jib.to.auth.password'))
+
+            if (userProv.isPresent()) {
+                username = userProv.get()
+            } else {
+                def localUser = System.getProperty('azure.username') ?: System.getenv('AZURE_USERNAME')
+                if (localUser) username = localUser
+            }
+
+            if (passProv.isPresent()) {
+                password = passProv.get()
+            } else {
+                def localPass = System.getProperty('azure.password') ?: System.getenv('AZURE_PASSWORD')
+                if (localPass) password = localPass
+            }
+        }
+    }
+    container {
+        jvmFlags = [
+                '-Dspring.profiles.active=${SPRING_PROFILES_ACTIVE}',
+                '-Xms4g',
+                '-Xmx5g',
+                '-XX:+UseG1GC',
+                "-XX:+ExitOnOutOfMemoryError"
+        ]
+        ports = ['8083']
+        creationTime = 'USE_CURRENT_TIMESTAMP'
+    }
+}

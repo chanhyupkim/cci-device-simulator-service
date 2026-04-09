@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/use-regex: "true"
+  labels:
+    app: cci-device-simulator-service
+    k8slens-edit-resource-version: v1
+  name: cci-device-simulator-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - backend:
+              service:
+                name: cci-device-simulator-service
+                port:
+                  number: 80
+            path: /cci-device-simulator(/|$)(.*)
+            pathType: ImplementationSpecific

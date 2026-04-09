@@ -1,0 +1,10 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: cci-device-simulator-service
+spec:
+  template:
+    spec:
+      containers:
+        - image: hqdevaksregistry.azurecr.io/cci-device-simulator-service:latest
+          name: cci-device-simulator-service

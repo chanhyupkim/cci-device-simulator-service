@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: cci-device-simulator-service
+spec:
+  serviceName: cci-device-simulator-service
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cci-device-simulator-service
+  template:
+    metadata:
+      labels:
+        app: cci-device-simulator-service
+    spec:
+      containers:
+        - name: cci-device-simulator-service
+          image: hqdevaksregistry.azurecr.io/cci-device-simulator-service:latest
+          imagePullPolicy: Always
+
+          readinessProbe:
+            httpGet:
+              path: /status/health
+              port: 8083
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 5
+
+          livenessProbe:
+            httpGet:
+              path: /status/health
+              port: 8083
+            initialDelaySeconds: 180
+            periodSeconds: 30
+            failureThreshold: 10
+
+          resources:
+            requests:
+              cpu: 2000m
+              memory: 5000Mi
+            limits:
+              cpu: 3000m
+              memory: 6000Mi
+
+          ports:
+            - containerPort: 8083
+            - containerPort: 5701
+
+          envFrom:
+            - configMapRef:
+                name: cci-device-simulator-config
+            - secretRef:
+                name: cci-device-simulator-secret
+
+          env:
+            - name: SIMULATOR_DPS_REGISTRATION_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name

@@ -1,0 +1,32 @@
+server:
+  port: 8083
+
+management:
+  endpoints:
+    web:
+      base-path: /status
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+
+spring:
+  application:
+    name: cci-device-simulrator
+
+simulator:
+  dps:
+    id-scope: 0ne011759D9
+    group-key: ${SIMULATOR_DPS_GROUP_KEY:}
+    provisioning-host: global.azure-devices-provisioning.net
+    registration-id: ${SIMULATOR_DPS_REGISTRATION_ID:device001}
+  sas:
+    lifetime-seconds: 100
+    renew-margin-seconds: 60
+  telemetry:
+    interval-seconds: 5
+
+logging:
+  config: classpath:log4j2.xml

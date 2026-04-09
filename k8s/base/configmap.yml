@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cci-device-simulator-config
+data:
+  SPRING_PROFILES_ACTIVE: us-es-dev
+  simulator.dps.id-scope: 0ne011759D9
+  simulator.dps.provisioning-host: global.azure-devices-provisioning.net
+  simulator.sas.lifetime-seconds: "100"
+  simulator.sas.renew-margin-seconds: "100"
+  simulator.telemetry.interval-seconds: "5"
+

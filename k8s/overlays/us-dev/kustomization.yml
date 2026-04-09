@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+namespace: es-platform-service
+patches:
+  - path: statefulset.yml
+  - path: ingress.yml
+  - path: configmap.yml
+  - path: secret.yml
